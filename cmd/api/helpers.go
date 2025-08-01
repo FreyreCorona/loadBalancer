@@ -54,6 +54,8 @@ func loadBalance(w http.ResponseWriter, r *http.Request) {
 	}
 	backend := serverPool.GetNext()
 	if backend != nil {
+		backend.UpdateRequests(1)
+		defer backend.UpdateRequests(-1)
 		backend.ReverseProxy.ServeHTTP(w, r)
 		return
 	}
