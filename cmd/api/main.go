@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"log"
@@ -9,7 +8,6 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"strings"
-	"time"
 )
 
 const (
@@ -36,24 +34,7 @@ func main() {
 			log.Fatal(err)
 		}
 		proxy := httputil.NewSingleHostReverseProxy(serverURL)
-		proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, e error) {
-			log.Printf("[%s] %s\n", serverURL.Host, e.Error())
-			retries := GetRetryFromContext(r)
-			if retries < 3 {
-				select {
-				case <-time.After(10 * time.Millisecond):
-					ctx := context.WithValue(r.Context(), Retry, retries+1)
-					proxy.ServeHTTP(w, r.WithContext(ctx))
-				}
-				return
-			}
-			serverPool.MarkBackendStatus(serverURL, false)
-			attempts := GetAttemptsFromContext(r)
-			log.Printf("%s(%s) Attempting retry %d\n", r.RemoteAddr, r.URL.Path, attempts)
-			ctx := context.WithValue(r.Context(), Attempts, attempts+1)
-			loadBalance(w, r.WithContext(ctx))
-		}
-
+		proxy.ErrorHandler = NewErrorHandler(proxy, serverURL)
 		serverPool.Add(&Backend{
 			URL:          serverURL,
 			Alive:        true,

@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net"
 	"net/http"
+	"net/http/httputil"
 	"net/url"
 	"time"
 )
@@ -56,4 +58,23 @@ func loadBalance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
+}
+
+func NewErrorHandler(proxy *httputil.ReverseProxy, serverURL *url.URL) func(http.ResponseWriter, *http.Request, error) {
+	return func(w http.ResponseWriter, r *http.Request, err error) {
+		log.Printf("[%s] %s\n", serverURL.Host, err.Error())
+		retries := GetRetryFromContext(r)
+		if retries < 3 {
+			time.Sleep(10 * time.Millisecond)
+			ctx := context.WithValue(r.Context(), Retry, retries+1)
+			proxy.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
+
+		serverPool.MarkBackendStatus(serverURL, false)
+		attempts := GetAttemptsFromContext(r)
+		log.Printf("%s(%s) Attempting retry %d\n", r.RemoteAddr, r.URL.Path, attempts)
+		ctx := context.WithValue(r.Context(), Attempts, attempts+1)
+		loadBalance(w, r.WithContext(ctx))
+	}
 }
