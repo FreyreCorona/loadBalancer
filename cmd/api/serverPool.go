@@ -9,7 +9,7 @@ import (
 
 type ServerPool struct {
 	backends []*Backend
-	current  uint64
+	current  atomic.Uint64
 }
 
 func (s *ServerPool) Add(backend *Backend) {
@@ -17,7 +17,7 @@ func (s *ServerPool) Add(backend *Backend) {
 }
 
 func (s *ServerPool) Next() int {
-	return int(atomic.AddUint64(&s.current, uint64(1)) % uint64(len(s.backends)))
+	return int(s.current.Add(uint64(1)) % uint64(len(s.backends)))
 }
 
 func (s *ServerPool) MarkBackendStatus(backendURL *url.URL, alive bool) {

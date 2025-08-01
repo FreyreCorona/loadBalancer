@@ -12,7 +12,7 @@ type Backend struct {
 	Alive          bool
 	mux            sync.RWMutex
 	ReverseProxy   *httputil.ReverseProxy
-	ActiveRequests int64
+	ActiveRequests atomic.Int64
 }
 
 func (b *Backend) SetAlive(alive bool) {
@@ -29,9 +29,9 @@ func (b *Backend) IsAlive() bool {
 }
 
 func (b *Backend) GetRequests() int64 {
-	return atomic.LoadInt64(&b.ActiveRequests)
+	return b.ActiveRequests.Load()
 }
 
 func (b *Backend) UpdateRequests(delta int64) {
-	atomic.AddInt64(&b.ActiveRequests, delta)
+	b.ActiveRequests.Add(delta)
 }
