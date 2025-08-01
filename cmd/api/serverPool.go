@@ -30,18 +30,20 @@ func (s *ServerPool) MarkBackendStatus(backendURL *url.URL, alive bool) {
 }
 
 func (s *ServerPool) GetNext() *Backend {
-	next := s.Next()
-	l := len(s.backends) + next
-	for i := next; i < l; i++ {
-		idx := i % len(s.backends)
-		if s.backends[idx].IsAlive() {
-			if i != next {
-				atomic.StoreUint64(&s.current, uint64(idx))
-			}
-			return s.backends[idx]
+	var least *Backend
+	min := int64(-1)
+
+	for _, b := range s.backends {
+		if !b.IsAlive() {
+			continue
+		}
+		active := b.GetRequests()
+		if least == nil || active < min {
+			least = b
+			min = active
 		}
 	}
-	return nil
+	return least
 }
 
 func (s *ServerPool) HealthCheck() {
