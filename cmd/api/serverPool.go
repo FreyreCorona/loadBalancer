@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/url"
+	"sync"
 	"sync/atomic"
 )
 
@@ -44,13 +45,20 @@ func (s *ServerPool) GetNext() *Backend {
 }
 
 func (s *ServerPool) HealthCheck() {
+	var wg sync.WaitGroup
+
 	for _, b := range s.backends {
-		status := "up"
-		alive := isBackendAlive(b.URL)
-		b.SetAlive(alive)
-		if !alive {
-			status = "down"
-		}
-		log.Printf("INFO:  %s  STATUS:%s\n", b.URL, status)
+		wg.Add(1)
+		go func(backend *Backend) {
+			defer wg.Done()
+			status := "up"
+			alive := isBackendAlive(b.URL)
+			b.SetAlive(alive)
+			if !alive {
+				status = "down"
+			}
+			log.Printf("INFO:  %s  STATUS:%s\n", b.URL, status)
+		}(b)
 	}
+	wg.Wait()
 }
